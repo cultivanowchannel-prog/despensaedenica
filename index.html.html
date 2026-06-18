@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Edénica · Gestión</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:#FBF3E7;font-family:'Inter',sans-serif;color:#2B2B2B}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:#F0E8D8}
+::-webkit-scrollbar-thumb{background:#C5B49A;border-radius:3px}
+input,select,textarea,button{font-family:'Inter',sans-serif}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useMemo } = React;
+
+// ─── COLORES ─────────────────────────────────────────────────────────────────
+const C = {
+  cream:'#FBF3E7', creamMid:'#F0E8D8', creamDark:'#E0CEB0', white:'#FFFFFF',
+  greenDark:'#1F3A24', green:'#3E6B3F', greenLight:'#A8C97F', greenPale:'#EAF3DE',
+  orange:'#D9622B', orangeLight:'#F2A65A', orangePale:'#FDF0E8',
+  red:'#B5402A', redPale:'#FAECE7', yellow:'#E0A93E', yellowPale:'#FAEEDA',
+  textDark:'#1F1F1F', textMid:'#5A5A52', textLight:'#9A9285', border:'#E0CEB0',
+};
+
+const CATEGORIES = ['Todos','Almuerzo','Ensaladas','Sopas','Bebidas','Postres','Snacks'];
+const UNITS = ['g','kg','ml','L','und','taza','cdta','cda','manojo','pizca'];
+const DAYS = ['Lunes','Martes','Miércoles','Jueves','Viernes'];
+const MACRO_LABELS = {kcal:'Kcal',protein:'Prot (g)',carbs:'Carbs (g)',fat:'Grasa (g)',fiber:'Fibra (g)'};
+const PANTRY_CATS = ['Otro','Granos','Legumbres','Verduras','Frutas','Aceites','Especias','Bebidas','Repostería','Endulzantes','Proteínas'];
+
+// ─── DATOS INICIALES ──────────────────────────────────────────────────────────
+const SEED_RECIPES = [
+  {id:'r1',name:'Bowl de Quinoa con Verduras',category:'Almuerzo',description:'Proteína vegetal completa con vegetales de temporada salteados y aderezo de limón.',servings:1,prepTime:20,cost:12500,price:22000,macros:{kcal:480,protein:18,carbs:62,fat:14,fiber:9},ingredients:[{id:'i1',name:'Quinoa',qty:80,unit:'g',costPer:45},{id:'i2',name:'Espinaca baby',qty:60,unit:'g',costPer:20},{id:'i3',name:'Zanahoria',qty:50,unit:'g',costPer:5},{id:'i4',name:'Aguacate',qty:60,unit:'g',costPer:30},{id:'i5',name:'Garbanzos cocidos',qty:80,unit:'g',costPer:12},{id:'i6',name:'Aceite de oliva',qty:10,unit:'ml',costPer:80},{id:'i7',name:'Limón',qty:1,unit:'und',costPer:200}],steps:[{id:'s1',text:'Cocinar la quinoa en agua con sal por 15 minutos hasta que esté esponjosa.'},{id:'s2',text:'Saltear la zanahoria en aceite de oliva por 5 minutos.'},{id:'s3',text:'Mezclar todos los ingredientes en un bowl y aliñar con limón.'}],tags:['vegano','sin gluten','alto en proteína'],active:true},
+  {id:'r2',name:'Sopa de Lentejas Rojas',category:'Sopas',description:'Crema suave de lentejas con cúrcuma y jengibre, reconfortante y nutritiva.',servings:1,prepTime:30,cost:8000,price:16000,macros:{kcal:340,protein:20,carbs:55,fat:5,fiber:14},ingredients:[{id:'i1',name:'Lentejas rojas',qty:100,unit:'g',costPer:18},{id:'i2',name:'Cebolla',qty:60,unit:'g',costPer:4},{id:'i3',name:'Cúrcuma',qty:2,unit:'g',costPer:50},{id:'i4',name:'Jengibre fresco',qty:5,unit:'g',costPer:30},{id:'i5',name:'Caldo de verduras',qty:400,unit:'ml',costPer:3}],steps:[{id:'s1',text:'Sofreír cebolla y jengibre en aceite hasta dorar.'},{id:'s2',text:'Agregar lentejas, cúrcuma y caldo. Cocinar 20 minutos.'},{id:'s3',text:'Licuar hasta obtener crema suave. Servir caliente.'}],tags:['vegano','sin gluten','reconfortante'],active:true},
+  {id:'r3',name:'Ensalada Tropical Verde',category:'Ensaladas',description:'Mezcla fresca de hojas verdes, mango y semillas con aderezo de maracuyá.',servings:1,prepTime:10,cost:9500,price:18000,macros:{kcal:220,protein:6,carbs:28,fat:10,fiber:5},ingredients:[{id:'i1',name:'Mezcla de hojas verdes',qty:80,unit:'g',costPer:25},{id:'i2',name:'Mango',qty:70,unit:'g',costPer:15},{id:'i3',name:'Pepino',qty:50,unit:'g',costPer:5},{id:'i4',name:'Semillas de girasol',qty:15,unit:'g',costPer:40},{id:'i5',name:'Maracuyá',qty:30,unit:'ml',costPer:20}],steps:[{id:'s1',text:'Lavar y secar bien las hojas verdes.'},{id:'s2',text:'Picar mango y pepino en cubos medianos.'},{id:'s3',text:'Mezclar todo y aliñar con jugo de maracuyá y sal marina.'}],tags:['crudo','vegano','refrescante'],active:true},
+  {id:'r4',name:'Agua de Jamaica con Jengibre',category:'Bebidas',description:'Bebida antioxidante de flor de Jamaica fría con toque de jengibre y stevia.',servings:1,prepTime:5,cost:2500,price:7000,macros:{kcal:15,protein:0,carbs:4,fat:0,fiber:0},ingredients:[{id:'i1',name:'Flor de Jamaica seca',qty:10,unit:'g',costPer:30},{id:'i2',name:'Jengibre',qty:5,unit:'g',costPer:30},{id:'i3',name:'Stevia',qty:1,unit:'cdta',costPer:20},{id:'i4',name:'Agua',qty:300,unit:'ml',costPer:0}],steps:[{id:'s1',text:'Hervir agua con Jamaica y jengibre por 5 minutos.'},{id:'s2',text:'Colar, endulzar con stevia y servir fría con hielo.'}],tags:['bebida','antioxidante','sin azúcar'],active:true},
+  {id:'r5',name:'Brownie de Frijol Negro',category:'Postres',description:'Postre húmedo sin harina de trigo, hecho con frijol negro, cacao puro y panela.',servings:1,prepTime:35,cost:5500,price:12000,macros:{kcal:280,protein:10,carbs:38,fat:11,fiber:7},ingredients:[{id:'i1',name:'Frijol negro cocido',qty:100,unit:'g',costPer:10},{id:'i2',name:'Cacao en polvo',qty:20,unit:'g',costPer:60},{id:'i3',name:'Panela',qty:30,unit:'g',costPer:8},{id:'i4',name:'Aceite de coco',qty:15,unit:'ml',costPer:90},{id:'i5',name:'Huevo de linaza',qty:1,unit:'und',costPer:200}],steps:[{id:'s1',text:'Licuar frijoles con aceite y huevo de linaza hasta suavizar.'},{id:'s2',text:'Agregar cacao y panela, mezclar bien.'},{id:'s3',text:'Hornear a 180°C por 25 minutos.'}],tags:['postre','sin gluten','vegano'],active:true},
+];
+const SEED_PANTRY = [
+  {id:'p1',name:'Quinoa',qty:2,unit:'kg',minQty:0.5,costPer:12000,category:'Granos'},
+  {id:'p2',name:'Lentejas rojas',qty:3,unit:'kg',minQty:1,costPer:6000,category:'Legumbres'},
+  {id:'p3',name:'Aceite de oliva',qty:1,unit:'L',minQty:0.3,costPer:28000,category:'Aceites'},
+  {id:'p4',name:'Cúrcuma',qty:100,unit:'g',minQty:30,costPer:8000,category:'Especias'},
+  {id:'p5',name:'Espinaca baby',qty:0.8,unit:'kg',minQty:0.5,costPer:9000,category:'Verduras'},
+  {id:'p6',name:'Frijol negro',qty:2,unit:'kg',minQty:0.5,costPer:5000,category:'Legumbres'},
+  {id:'p7',name:'Cacao en polvo',qty:300,unit:'g',minQty:100,costPer:18000,category:'Repostería'},
+  {id:'p8',name:'Flor de Jamaica',qty:150,unit:'g',minQty:50,costPer:12000,category:'Bebidas'},
+  {id:'p9',name:'Aguacate',qty:8,unit:'und',minQty:3,costPer:2500,category:'Frutas'},
+  {id:'p10',name:'Mango',qty:12,unit:'und',minQty:4,costPer:1500,category:'Frutas'},
+  {id:'p11',name:'Garbanzos',qty:1.5,unit:'kg',minQty:0.5,costPer:7000,category:'Legumbres'},
+  {id:'p12',name:'Stevia',qty:200,unit:'g',minQty:50,costPer:15000,category:'Endulzantes'},
+];
+const SEED_MENU = {Lunes:['r1','r2','r4'],Martes:['r3','r1','r4'],'Miércoles':['r2','r3','r5'],Jueves:['r1','r5','r4'],Viernes:['r3','r2','r4']};
+
+// ─── UTILIDADES ───────────────────────────────────────────────────────────────
+function useLocalState(key, initial) {
+  const [state, setState] = useState(() => {
+    try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : initial; } catch { return initial; }
+  });
+  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(state)); } catch {} }, [key, state]);
+  return [state, setState];
+}
+
+function fmt(n) { return (n||0).toLocaleString('es-CO'); }
+
+// ─── COMPONENTES UI ───────────────────────────────────────────────────────────
+function EditableField({value, onChange, type='text', suffix='', prefix='', placeholder='', style={}, multiline=false}) {
+  const [editing, setEditing] = useState(false);
+  const [temp, setTemp] = useState(value ?? '');
+  const ref = useRef(null);
+  useEffect(() => setTemp(value ?? ''), [value]);
+  useEffect(() => { if (editing && ref.current) ref.current.focus(); }, [editing]);
+  const commit = () => {
+    setEditing(false);
+    const v = type === 'number' ? (parseFloat(temp)||0) : temp;
+    if (v !== value) onChange(v);
+  };
+  const iStyle = {border:`1.5px solid ${C.green}`,borderRadius:6,padding:'3px 7px',fontSize:'inherit',fontWeight:'inherit',fontFamily:'inherit',background:C.white,color:C.textDark,outline:'none',width:type==='number'?80:'100%',...style};
+  if (editing) {
+    if (multiline) return <textarea ref={ref} value={temp} onChange={e=>setTemp(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==='Escape'){setTemp(value);setEditing(false)}}} rows={3} style={{...iStyle,width:'100%',resize:'vertical'}}/>;
+    return <input ref={ref} type={type} value={temp} onChange={e=>setTemp(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter')commit();if(e.key==='Escape'){setTemp(value);setEditing(false)}}} style={iStyle} placeholder={placeholder}/>;
+  }
+  return <span onClick={()=>setEditing(true)} title="Clic para editar" style={{cursor:'text',borderBottom:`1.5px dashed ${C.creamDark}`,paddingBottom:1,display:'inline',...style}} onMouseEnter={e=>e.currentTarget.style.borderColor=C.orange} onMouseLeave={e=>e.currentTarget.style.borderColor=C.creamDark}>{prefix}{(value!==undefined&&value!==null&&value!=='')?value:<span style={{color:C.textLight,fontStyle:'italic'}}>{placeholder||'…'}</span>}{value!==undefined&&value!==''&&value!==null?suffix:''}</span>;
+}
+
+function EditableList({items, onChange, fields, addLabel='+ Agregar'}) {
+  const update = (i,key,val) => { const c=[...items]; c[i]={...c[i],[key]:val}; onChange(c); };
+  const remove = i => onChange(items.filter((_,idx)=>idx!==i));
+  const add = () => onChange([...items,{id:`new-${Date.now()}`,...fields.reduce((o,f)=>({...o,[f.key]:f.type==='number'?0:''}),{})}]);
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:5}}>
+      {items.map((item,i)=>(
+        <div key={item.id||i} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 10px',background:C.creamMid,borderRadius:8}}>
+          {fields.map(f=>(
+            <div key={f.key} style={{flex:f.flex||1,minWidth:0}}>
+              {f.label&&<div style={{fontSize:9,color:C.textLight,textTransform:'uppercase',fontWeight:700,marginBottom:2}}>{f.label}</div>}
+              <EditableField value={item[f.key]} type={f.type||'text'} placeholder={f.placeholder||''} suffix={f.suffix||''} prefix={f.prefix||''} onChange={v=>update(i,f.key,v)} style={{fontSize:13,width:f.type==='number'?70:'100%'}}/>
+            </div>
+          ))}
+          <button onClick={()=>remove(i)} style={{background:'none',border:'none',color:C.red,cursor:'pointer',fontSize:18,lineHeight:1,padding:'0 4px',flexShrink:0}}>×</button>
+        </div>
+      ))}
+      <button onClick={add} style={{alignSelf:'flex-start',background:'none',border:`1.5px dashed ${C.creamDark}`,color:C.green,borderRadius:8,padding:'5px 12px',fontSize:12,cursor:'pointer',fontWeight:700,marginTop:4}}>{addLabel}</button>
+    </div>
+  );
+}
+
+function Btn({children, onClick, variant='primary', size='md', style={}, disabled=false}) {
+  const [hov, setHov] = useState(false);
+  const V = {primary:{bg:hov?C.red:C.orange,color:C.white,border:'none'},secondary:{bg:hov?C.creamDark:C.creamMid,color:C.textDark,border:`1px solid ${C.border}`},ghost:{bg:'transparent',color:hov?C.orange:C.textMid,border:`1px solid ${hov?C.orange:C.border}`},danger:{bg:hov?'#8B2A18':C.red,color:C.white,border:'none'},green:{bg:hov?C.greenDark:C.green,color:C.white,border:'none'}};
+  const S = {sm:{padding:'5px 12px',fontSize:12},md:{padding:'8px 16px',fontSize:13},lg:{padding:'11px 22px',fontSize:14}};
+  const v=V[variant]||V.primary, s=S[size]||S.md;
+  return <button onClick={onClick} disabled={disabled} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)} style={{display:'inline-flex',alignItems:'center',gap:6,justifyContent:'center',borderRadius:8,fontWeight:700,cursor:disabled?'default':'pointer',transition:'background .15s',opacity:disabled?0.5:1,...v,...s,...style}}>{children}</button>;
+}
+
+function Modal({open, onClose, title, children, width=600}) {
+  useEffect(()=>{ if(open) document.body.style.overflow='hidden'; else document.body.style.overflow=''; return()=>{document.body.style.overflow=''}; },[open]);
+  if(!open) return null;
+  return (
+    <div onClick={onClose} style={{position:'fixed',inset:0,background:'rgba(31,58,36,0.55)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:C.cream,borderRadius:16,width:'100%',maxWidth:width,maxHeight:'90vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,0.18)'}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'18px 24px',borderBottom:`1px solid ${C.border}`}}>
+          <h2 style={{fontFamily:"'Playfair Display',serif",color:C.greenDark,fontSize:20}}>{title}</h2>
+          <button onClick={onClose} style={{background:'none',border:'none',fontSize:24,cursor:'pointer',color:C.textLight,lineHeight:1}}>×</button>
+        </div>
+        <div style={{padding:24}}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Badge({children, color='green'}) {
+  const colors={green:{bg:C.greenPale,text:C.greenDark},orange:{bg:C.orangePale,text:C.orange},red:{bg:C.redPale,text:C.red},gray:{bg:C.creamMid,text:C.textMid}};
+  const co=colors[color]||colors.green;
+  return <span style={{background:co.bg,color:co.text,fontSize:11,fontWeight:700,padding:'3px 9px',borderRadius:20,display:'inline-block'}}>{children}</span>;
+}
+
+function StatCard({label, value, sub, accent=C.green}) {
+  return (
+    <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:12,padding:'12px 16px',borderLeft:`4px solid ${accent}`}}>
+      <div style={{fontSize:10,color:C.textLight,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.05em',marginBottom:4}}>{label}</div>
+      <div style={{fontSize:20,fontWeight:800,fontFamily:"'Playfair Display',serif",color:C.textDark}}>{value}</div>
+      {sub&&<div style={{fontSize:12,color:C.textLight,marginTop:3}}>{sub}</div>}
+    </div>
+  );
+}
+
+function ESelect({value, onChange, options, style={}}) {
+  return <select value={value} onChange={e=>onChange(e.target.value)} style={{border:`1.5px solid ${C.border}`,borderRadius:7,padding:'5px 10px',fontSize:13,background:C.white,color:C.textDark,cursor:'pointer',outline:'none',...style}}>{options.map(o=><option key={o} value={o}>{o}</option>)}</select>;
+}
+
+function Divider({label}) {
+  return (
+    <div style={{display:'flex',alignItems:'center',gap:10,margin:'16px 0 12px'}}>
+      <div style={{height:1,flex:1,background:C.border}}/>
+      {label&&<span style={{fontSize:11,fontWeight:700,color:C.textLight,textTransform:'uppercase',letterSpacing:'0.06em',whiteSpace:'nowrap'}}>{label}</span>}
+      <div style={{height:1,flex:1,background:C.border}}/>
+    </div>
+  );
+}
+
+function Empty({icon='🌿', title, sub, action}) {
+  return (
+    <div style={{textAlign:'center',padding:'60px 20px',color:C.textLight}}>
+      <div style={{fontSize:40,marginBottom:12}}>{icon}</div>
+      <div style={{fontWeight:700,fontSize:15,color:C.textMid,marginBottom:6}}>{title}</div>
+      {sub&&<div style={{fontSize:13,marginBottom:16}}>{sub}</div>}
+      {action}
+    </div>
+  );
+}
+
+// ─── DASHBOARD ────────────────────────────────────────────────────────────────
+function DashboardTab({recipes, menu, pantry}) {
+  const low = pantry.filter(i=>i.qty<=i.minQty);
+  const weekRev = DAYS.reduce((t,d)=>(menu[d]||[]).reduce((s,id)=>{const r=recipes.find(r=>r.id===id);return s+(r?.price||0);},t),0);
+  const weekCost = DAYS.reduce((t,d)=>(menu[d]||[]).reduce((s,id)=>{const r=recipes.find(r=>r.id===id);return s+(r?.cost||0);},t),0);
+  const margin = weekRev-weekCost;
+  const mPct = weekRev>0?Math.round((margin/weekRev)*100):0;
+  const pantryVal = pantry.reduce((s,i)=>s+i.qty*(i.costPer||0),0);
+  const top = [...recipes].sort((a,b)=>(b.price-b.cost)-(a.price-a.cost)).slice(0,5);
+  const catCount = recipes.reduce((m,r)=>{m[r.category]=(m[r.category]||0)+1;return m},{});
+  const maxCat = Math.max(...Object.values(catCount),1);
+
+  return (
+    <div>
+      <div style={{fontFamily:"'Playfair Display',serif",fontSize:24,color:C.greenDark,marginBottom:4}}>Bienvenida, Edénica 🌿</div>
+      <div style={{fontSize:13,color:C.textMid,marginBottom:24}}>Resumen de tu restaurante de gastronomía vegetal consciente.</div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))',gap:12,marginBottom:24}}>
+        <StatCard label="Recetas activas" value={recipes.filter(r=>r.active).length} sub={`${recipes.length} en total`} accent={C.greenDark}/>
+        <StatCard label="Ingreso semana" value={`$${fmt(weekRev)}`} sub="Lista de precios" accent={C.green}/>
+        <StatCard label="Costo semana" value={`$${fmt(weekCost)}`} sub="Ingredientes" accent={C.red}/>
+        <StatCard label="Margen estimado" value={`${mPct}%`} sub={`$${fmt(margin)}`} accent={mPct>=40?C.green:C.orange}/>
+        <StatCard label="Valor despensa" value={`$${fmt(pantryVal)}`} sub={`${pantry.length} productos`} accent={C.yellow}/>
+        <StatCard label="Stock bajo" value={low.length} sub={low.length>0?'Requiere atención':'Todo OK ✓'} accent={low.length>0?C.red:C.green}/>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,marginBottom:16}}>
+        <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:14,padding:'16px 20px'}}>
+          <div style={{fontFamily:"'Playfair Display',serif",fontSize:16,color:C.greenDark,marginBottom:14}}>Top recetas por margen</div>
+          {top.map((r,i)=>{const m2=r.price-r.cost,p=r.price>0?Math.round((m2/r.price)*100):0;return(
+            <div key={r.id} style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
+              <div style={{width:24,height:24,borderRadius:'50%',background:i===0?C.yellow:C.creamDark,display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:800,color:i===0?C.greenDark:C.textMid,flexShrink:0}}>{i+1}</div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:12,fontWeight:700,color:C.textDark,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{r.name}</div>
+                <div style={{height:4,background:C.creamDark,borderRadius:2,marginTop:3}}><div style={{height:'100%',width:`${p}%`,background:p>40?C.green:C.orange,borderRadius:2}}/></div>
+              </div>
+              <div style={{fontSize:12,fontWeight:800,color:p>40?C.green:C.orange,flexShrink:0}}>{p}%</div>
+            </div>
+          );})}
+        </div>
+        <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:14,padding:'16px 20px'}}>
+          <div style={{fontFamily:"'Playfair Display',serif",fontSize:16,color:C.greenDark,marginBottom:14}}>Recetas por categoría</div>
+          {Object.entries(catCount).sort((a,b)=>b[1]-a[1]).map(([cat,count])=>(
+            <div key={cat} style={{marginBottom:8}}>
+              <div style={{display:'flex',justifyContent:'space-between',marginBottom:2}}>
+                <span style={{fontSize:12,color:C.textMid}}>{cat}</span>
+                <span style={{fontSize:12,fontWeight:700,color:C.textDark}}>{count}</span>
+              </div>
+              <div style={{height:6,background:C.creamDark,borderRadius:3}}><div style={{height:'100%',width:`${(count/maxCat)*100}%`,background:C.greenLight,borderRadius:3}}/></div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {low.length>0&&(
+        <div style={{background:C.redPale,border:`1px solid ${C.red}`,borderRadius:12,padding:'14px 18px'}}>
+          <div style={{fontWeight:700,color:C.red,fontSize:14,marginBottom:8}}>⚠️ Productos con stock bajo</div>
+          <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+            {low.map(i=><span key={i.id} style={{background:C.white,border:`1px solid ${C.red}`,color:C.red,fontSize:12,padding:'3px 10px',borderRadius:20,fontWeight:600}}>{i.name} ({i.qty} {i.unit})</span>)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── RECETAS ──────────────────────────────────────────────────────────────────
+function TagInput({onAdd}) {
+  const [val,setVal]=useState('');
+  return <input value={val} onChange={e=>setVal(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&val.trim()){onAdd(val.trim());setVal('')}}} placeholder="+ etiqueta" style={{fontSize:12,padding:'3px 10px',border:`1.5px dashed ${C.border}`,borderRadius:20,background:'transparent',outline:'none',color:C.textMid,width:100}}/>;
+}
+
+function RecipeCard({recipe, onUpdate, onDelete, onAddToMenu}) {
+  const [exp,setExp]=useState(false);
+  const set=(k,v)=>onUpdate({...recipe,[k]:v});
+  const setM=(k,v)=>onUpdate({...recipe,macros:{...recipe.macros,[k]:v}});
+  const margin=recipe.price-recipe.cost;
+  const mPct=recipe.price>0?Math.round((margin/recipe.price)*100):0;
+  return (
+    <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:14,overflow:'hidden'}} onMouseEnter={e=>e.currentTarget.style.boxShadow='0 4px 20px rgba(31,58,36,0.10)'} onMouseLeave={e=>e.currentTarget.style.boxShadow='none'}>
+      <div style={{padding:'14px 16px 10px',borderBottom:`1px solid ${exp?C.border:'transparent'}`}}>
+        <div style={{display:'flex',alignItems:'flex-start',gap:10,marginBottom:8}}>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontSize:16,fontWeight:800,fontFamily:"'Playfair Display',serif",color:C.greenDark,marginBottom:4}}>
+              <EditableField value={recipe.name} onChange={v=>set('name',v)} placeholder="Nombre" style={{fontSize:16,fontWeight:800}}/>
+            </div>
+            <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
+              <ESelect value={recipe.category} onChange={v=>set('category',v)} options={CATEGORIES.filter(c=>c!=='Todos')}/>
+              <Badge color={recipe.active?'green':'gray'}>{recipe.active?'Activo':'Inactivo'}</Badge>
+            </div>
+          </div>
+          <div style={{display:'flex',gap:6}}>
+            <Btn variant="ghost" size="sm" onClick={()=>set('active',!recipe.active)}>{recipe.active?'Desactivar':'Activar'}</Btn>
+            <Btn variant="danger" size="sm" onClick={onDelete}>✕</Btn>
+          </div>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:8}}>
+          {[{label:'Costo',key:'cost',accent:C.red},{label:'Precio',key:'price',accent:C.green}].map(it=>(
+            <div key={it.key} style={{background:C.creamMid,borderRadius:8,padding:'8px 10px',borderTop:`2px solid ${it.accent}`}}>
+              <div style={{fontSize:10,color:C.textLight,fontWeight:700,textTransform:'uppercase',marginBottom:2}}>{it.label}</div>
+              <div style={{fontSize:14,fontWeight:800,color:C.textDark}}>$<EditableField type="number" value={recipe[it.key]} onChange={v=>set(it.key,v)} style={{fontSize:14,fontWeight:800}}/></div>
+            </div>
+          ))}
+          <div style={{background:C.creamMid,borderRadius:8,padding:'8px 10px',borderTop:`2px solid ${mPct>40?C.green:C.orange}`}}>
+            <div style={{fontSize:10,color:C.textLight,fontWeight:700,textTransform:'uppercase',marginBottom:2}}>Margen</div>
+            <div style={{fontSize:14,fontWeight:800,color:mPct>40?C.green:C.orange}}>{mPct}%</div>
+          </div>
+          <div style={{background:C.creamMid,borderRadius:8,padding:'8px 10px',borderTop:`2px solid ${C.yellow}`}}>
+            <div style={{fontSize:10,color:C.textLight,fontWeight:700,textTransform:'uppercase',marginBottom:2}}>Kcal</div>
+            <div style={{fontSize:14,fontWeight:800,color:C.textDark}}><EditableField type="number" value={recipe.macros?.kcal||0} onChange={v=>setM('kcal',v)} style={{fontSize:14,fontWeight:800}}/></div>
+          </div>
+        </div>
+      </div>
+      <button onClick={()=>setExp(!exp)} style={{width:'100%',padding:'8px 16px',background:exp?C.creamMid:'transparent',border:'none',cursor:'pointer',fontSize:12,color:C.textMid,fontWeight:600,display:'flex',alignItems:'center',justifyContent:'center',gap:4}}>
+        {exp?'▲ Cerrar detalle':'▼ Editar detalle completo'}
+      </button>
+      {exp&&(
+        <div style={{padding:'0 16px 16px'}}>
+          <Divider label="Descripción"/>
+          <EditableField value={recipe.description} onChange={v=>set('description',v)} multiline placeholder="Descripción del plato…" style={{fontSize:13,display:'block',width:'100%'}}/>
+          <Divider label="Macros por porción"/>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(5,1fr)',gap:8}}>
+            {Object.entries(MACRO_LABELS).map(([k,label])=>(
+              <div key={k} style={{textAlign:'center',background:C.creamMid,borderRadius:8,padding:'8px 4px'}}>
+                <div style={{fontSize:10,color:C.textLight,fontWeight:700,marginBottom:4}}>{label}</div>
+                <EditableField type="number" value={recipe.macros?.[k]||0} onChange={v=>setM(k,v)} style={{fontSize:14,fontWeight:800,textAlign:'center'}}/>
+              </div>
+            ))}
+          </div>
+          <Divider label="Ingredientes"/>
+          <EditableList items={recipe.ingredients||[]} onChange={v=>set('ingredients',v)} fields={[{key:'name',placeholder:'Ingrediente',flex:3},{key:'qty',type:'number',placeholder:'0',flex:1,label:'Cant.'},{key:'unit',placeholder:'ud',flex:1},{key:'costPer',type:'number',prefix:'$',flex:1,label:'Costo/u'}]} addLabel="+ Ingrediente"/>
+          <Divider label="Preparación"/>
+          <EditableList items={recipe.steps||[]} onChange={v=>set('steps',v)} fields={[{key:'text',placeholder:'Paso de preparación…',flex:1}]} addLabel="+ Paso"/>
+          <Divider label="Etiquetas"/>
+          <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
+            {(recipe.tags||[]).map((tag,i)=>(
+              <span key={i} style={{background:C.greenPale,color:C.greenDark,fontSize:12,padding:'3px 10px',borderRadius:20,display:'flex',alignItems:'center',gap:5}}>
+                {tag}<button onClick={()=>set('tags',recipe.tags.filter((_,ti)=>ti!==i))} style={{background:'none',border:'none',cursor:'pointer',color:C.red,fontSize:14,lineHeight:1,padding:0}}>×</button>
+              </span>
+            ))}
+            <TagInput onAdd={tag=>set('tags',[...(recipe.tags||[]),tag])}/>
+          </div>
+          <div style={{display:'flex',gap:8,marginTop:16}}>
+            <Btn variant="green" onClick={()=>onAddToMenu(recipe)} style={{flex:1}}>➕ Agregar al menú</Btn>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RecipesTab({recipes, setRecipes, onAddToMenu}) {
+  const [search,setSearch]=useState('');
+  const [filter,setFilter]=useState('Todos');
+  const [showNew,setShowNew]=useState(false);
+  const [newName,setNewName]=useState('');
+  const [newCat,setNewCat]=useState('Almuerzo');
+
+  const filtered=recipes.filter(r=>{
+    const mc=filter==='Todos'||r.category===filter;
+    const ms=!search||r.name.toLowerCase().includes(search.toLowerCase());
+    return mc&&ms;
+  });
+
+  const totalCost=recipes.reduce((s,r)=>s+(r.cost||0),0);
+  const avgM=recipes.length?Math.round(recipes.reduce((s,r)=>s+(r.price>0?((r.price-r.cost)/r.price)*100:0),0)/recipes.length):0;
+
+  const createRecipe=()=>{
+    if(!newName.trim()) return;
+    setRecipes(p=>[...p,{id:`r${Date.now()}`,name:newName,category:newCat,description:'',servings:1,prepTime:15,cost:0,price:0,macros:{kcal:0,protein:0,carbs:0,fat:0,fiber:0},ingredients:[],steps:[],tags:[],active:true}]);
+    setNewName(''); setShowNew(false);
+  };
+
+  return (
+    <div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:12,marginBottom:24}}>
+        {[{label:'Recetas',value:recipes.length,accent:C.greenDark},{label:'Activas',value:recipes.filter(r=>r.active).length,accent:C.green},{label:'Margen prom.',value:`${avgM}%`,accent:avgM>40?C.green:C.orange},{label:'Costo catálogo',value:`$${fmt(totalCost)}`,accent:C.red}].map((s,i)=>(
+          <div key={i} style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:12,padding:'12px 16px',borderLeft:`4px solid ${s.accent}`}}>
+            <div style={{fontSize:10,color:C.textLight,fontWeight:700,textTransform:'uppercase',marginBottom:4}}>{s.label}</div>
+            <div style={{fontSize:20,fontWeight:800,fontFamily:"'Playfair Display',serif",color:C.textDark}}>{s.value}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{display:'flex',gap:10,marginBottom:16,flexWrap:'wrap',alignItems:'center'}}>
+        <div style={{position:'relative',flex:1,minWidth:180}}>
+          <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',color:C.textLight}}>🔍</span>
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar receta…" style={{width:'100%',padding:'9px 12px 9px 34px',border:`1.5px solid ${C.border}`,borderRadius:8,fontSize:13,outline:'none',background:C.white}}/>
+        </div>
+        <div style={{display:'flex',gap:5,flexWrap:'wrap'}}>
+          {CATEGORIES.map(c=><button key={c} onClick={()=>setFilter(c)} style={{padding:'7px 14px',borderRadius:20,border:`1.5px solid ${filter===c?C.greenDark:C.border}`,background:filter===c?C.greenDark:C.white,color:filter===c?C.cream:C.textMid,fontSize:12,cursor:'pointer',fontWeight:filter===c?700:400}}>{c}</button>)}
+        </div>
+        <Btn onClick={()=>setShowNew(true)}>＋ Nueva receta</Btn>
+      </div>
+      {filtered.length===0
+        ?<Empty icon="🍽️" title="Sin recetas aquí" sub="Crea tu primera receta." action={<Btn onClick={()=>setShowNew(true)}>＋ Nueva receta</Btn>}/>
+        :<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(340px,1fr))',gap:14}}>
+          {filtered.map(r=><RecipeCard key={r.id} recipe={r} onUpdate={u=>setRecipes(p=>p.map(x=>x.id===r.id?u:x))} onDelete={()=>setRecipes(p=>p.filter(x=>x.id!==r.id))} onAddToMenu={onAddToMenu}/>)}
+        </div>
+      }
+      <Modal open={showNew} onClose={()=>setShowNew(false)} title="Nueva receta" width={420}>
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          <div>
+            <div style={{fontSize:12,fontWeight:700,color:C.textMid,marginBottom:6}}>Nombre del plato</div>
+            <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Ej. Bowl de Quinoa…" onKeyDown={e=>e.key==='Enter'&&createRecipe()} autoFocus style={{width:'100%',padding:'10px 12px',border:`1.5px solid ${C.border}`,borderRadius:8,fontSize:14,outline:'none',background:C.white}}/>
+          </div>
+          <div>
+            <div style={{fontSize:12,fontWeight:700,color:C.textMid,marginBottom:6}}>Categoría</div>
+            <ESelect value={newCat} onChange={setNewCat} options={CATEGORIES.filter(c=>c!=='Todos')} style={{width:'100%'}}/>
+          </div>
+          <div style={{display:'flex',gap:8,marginTop:8}}>
+            <Btn variant="secondary" onClick={()=>setShowNew(false)} style={{flex:1}}>Cancelar</Btn>
+            <Btn variant="primary" onClick={createRecipe} disabled={!newName.trim()} style={{flex:1}}>Crear receta</Btn>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+// ─── MENÚ SEMANAL ─────────────────────────────────────────────────────────────
+function MenuTab({recipes, menu, setMenu}) {
+  const [showAdd,setShowAdd]=useState(false);
+  const [addDay,setAddDay]=useState(DAYS[0]);
+  const [addSel,setAddSel]=useState(null);
+  const [addSearch,setAddSearch]=useState('');
+
+  const weekRev=DAYS.reduce((t,d)=>(menu[d]||[]).reduce((s,id)=>{const r=recipes.find(r=>r.id===id);return s+(r?.price||0);},t),0);
+  const weekCost=DAYS.reduce((t,d)=>(menu[d]||[]).reduce((s,id)=>{const r=recipes.find(r=>r.id===id);return s+(r?.cost||0);},t),0);
+
+  const doAdd=()=>{ if(!addSel) return; setMenu(m=>({...m,[addDay]:[...(m[addDay]||[]),addSel]})); setAddSel(null); setShowAdd(false); };
+
+  return (
+    <div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12,marginBottom:24}}>
+        <StatCard label="Ingresos semana" value={`$${fmt(weekRev)}`} accent={C.green}/>
+        <StatCard label="Costo semana" value={`$${fmt(weekCost)}`} accent={C.red}/>
+        <StatCard label="Margen estimado" value={`$${fmt(weekRev-weekCost)}`} sub={weekRev>0?`${Math.round(((weekRev-weekCost)/weekRev)*100)}% del ingreso`:''} accent={C.orange}/>
+      </div>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
+        <h3 style={{fontFamily:"'Playfair Display',serif",color:C.greenDark,fontSize:18}}>Menú semanal</h3>
+        <div style={{display:'flex',gap:8}}>
+          <Btn variant="secondary" size="sm" onClick={()=>setMenu(DAYS.reduce((o,d)=>({...o,[d]:[]}),[]))}>Limpiar semana</Btn>
+          <Btn variant="green" onClick={()=>setShowAdd(true)}>＋ Agregar al menú</Btn>
+        </div>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(180px,1fr))',gap:12}}>
+        {DAYS.map(day=>{
+          const dayR=(menu[day]||[]).map(id=>recipes.find(r=>r.id===id)).filter(Boolean);
+          const totKcal=dayR.reduce((s,r)=>s+(r.macros?.kcal||0),0);
+          const totCost=dayR.reduce((s,r)=>s+(r.cost||0),0);
+          const totRev=dayR.reduce((s,r)=>s+(r.price||0),0);
+          return (
+            <div key={day}>
+              <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:14,overflow:'hidden'}}>
+                <div style={{background:C.greenDark,padding:'10px 14px'}}>
+                  <div style={{fontFamily:"'Playfair Display',serif",color:C.cream,fontWeight:700,fontSize:15}}>{day}</div>
+                  <div style={{fontSize:11,color:C.greenLight,marginTop:2}}>{dayR.length} plato{dayR.length!==1?'s':''}</div>
+                </div>
+                <div style={{padding:'10px 12px',minHeight:100}}>
+                  {dayR.length===0?<div style={{textAlign:'center',padding:'20px 10px',color:C.textLight,fontSize:12,fontStyle:'italic'}}>Sin platos aún</div>
+                    :dayR.map((r,i)=>(
+                      <div key={r.id+i} style={{display:'flex',alignItems:'center',gap:6,padding:'6px 8px',background:C.creamMid,borderRadius:8,marginBottom:6}}>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontSize:12,fontWeight:700,color:C.greenDark,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{r.name}</div>
+                          <div style={{fontSize:11,color:C.textLight}}>{r.macros?.kcal||0} kcal</div>
+                        </div>
+                        <button onClick={()=>setMenu(m=>({...m,[day]:m[day].filter((_,fi)=>fi!==i)}))} style={{background:'none',border:'none',color:C.red,cursor:'pointer',fontSize:16,lineHeight:1,flexShrink:0}}>×</button>
+                      </div>
+                    ))
+                  }
+                </div>
+                <div style={{padding:'8px 12px',background:C.creamMid,borderTop:`1px solid ${C.border}`,fontSize:11}}>
+                  <div style={{display:'flex',justifyContent:'space-between',marginBottom:4}}>
+                    <span style={{color:C.textLight}}>Kcal: <strong style={{color:C.orange}}>{totKcal}</strong></span>
+                  </div>
+                  <div style={{display:'flex',justifyContent:'space-between'}}>
+                    <span style={{color:C.textLight}}>Costo: <strong style={{color:C.red}}>${fmt(totCost)}</strong></span>
+                    <span style={{color:C.textLight}}>Ingreso: <strong style={{color:C.green}}>${fmt(totRev)}</strong></span>
+                  </div>
+                </div>
+              </div>
+              <button onClick={()=>setMenu(m=>({...m,[day]:[]}))} style={{width:'100%',marginTop:6,padding:5,background:'none',border:`1px dashed ${C.border}`,borderRadius:8,fontSize:11,color:C.textLight,cursor:'pointer'}}>Vaciar día</button>
+            </div>
+          );
+        })}
+      </div>
+      <Modal open={showAdd} onClose={()=>setShowAdd(false)} title="Agregar al menú" width={460}>
+        <div style={{display:'flex',flexDirection:'column',gap:12}}>
+          <div style={{display:'flex',gap:8,alignItems:'center'}}>
+            <span style={{fontSize:13,fontWeight:600,color:C.textMid}}>Día:</span>
+            <ESelect value={addDay} onChange={setAddDay} options={DAYS} style={{flex:1}}/>
+          </div>
+          <input value={addSearch} onChange={e=>setAddSearch(e.target.value)} placeholder="Buscar receta…" style={{padding:'8px 12px',border:`1.5px solid ${C.border}`,borderRadius:8,fontSize:13,outline:'none'}}/>
+          <div style={{maxHeight:280,overflowY:'auto',display:'flex',flexDirection:'column',gap:5}}>
+            {recipes.filter(r=>r.active&&r.name.toLowerCase().includes(addSearch.toLowerCase())).map(r=>(
+              <div key={r.id} onClick={()=>setAddSel(r.id)} style={{padding:'10px 12px',borderRadius:10,cursor:'pointer',border:`2px solid ${addSel===r.id?C.green:C.border}`,background:addSel===r.id?C.greenPale:C.white,transition:'all .15s'}}>
+                <div style={{fontWeight:700,fontSize:13,color:C.greenDark}}>{r.name}</div>
+                <div style={{fontSize:11,color:C.textLight,marginTop:2}}>{r.category} · {r.macros?.kcal||0} kcal · ${fmt(r.price)}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{display:'flex',gap:8}}>
+            <Btn variant="secondary" onClick={()=>setShowAdd(false)} style={{flex:1}}>Cancelar</Btn>
+            <Btn variant="green" onClick={doAdd} disabled={!addSel} style={{flex:1}}>Agregar</Btn>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+// ─── DESPENSA ─────────────────────────────────────────────────────────────────
+function PantryTab({pantry, setPantry}) {
+  const [filter,setFilter]=useState('Todos');
+  const [search,setSearch]=useState('');
+  const [showNew,setShowNew]=useState(false);
+  const [form,setForm]=useState({name:'',category:'Otro',qty:1,unit:'kg',minQty:0.5,costPer:0});
+  const sf=(k,v)=>setForm(f=>({...f,[k]:v}));
+
+  const low=pantry.filter(i=>i.qty<=i.minQty);
+  const totalVal=pantry.reduce((s,i)=>s+i.qty*(i.costPer||0),0);
+  const filtered=pantry.filter(i=>{
+    const mc=filter==='Todos'||i.category===filter;
+    const ms=!search||i.name.toLowerCase().includes(search.toLowerCase());
+    return mc&&ms;
+  });
+
+  const upd=(id,u)=>setPantry(p=>p.map(i=>i.id===id?u:i));
+  const del=id=>setPantry(p=>p.filter(i=>i.id!==id));
+  const create=()=>{if(!form.name.trim())return;setPantry(p=>[...p,{...form,id:`p${Date.now()}`}]);setForm({name:'',category:'Otro',qty:1,unit:'kg',minQty:0.5,costPer:0});setShowNew(false);};
+
+  return (
+    <div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:12,marginBottom:24}}>
+        {[{label:'Productos',value:pantry.length,accent:C.greenDark},{label:'Stock bajo',value:low.length,accent:low.length>0?C.red:C.green},{label:'Valor inventario',value:`$${fmt(totalVal)}`,accent:C.orange},{label:'Categorías',value:new Set(pantry.map(i=>i.category)).size,accent:C.green}].map((s,i)=>(
+          <div key={i} style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:12,padding:'12px 16px',borderLeft:`4px solid ${s.accent}`}}>
+            <div style={{fontSize:10,color:C.textLight,fontWeight:700,textTransform:'uppercase',marginBottom:4}}>{s.label}</div>
+            <div style={{fontSize:20,fontWeight:800,fontFamily:"'Playfair Display',serif",color:s.label==='Stock bajo'&&low.length>0?C.red:C.textDark}}>{s.value}</div>
+          </div>
+        ))}
+      </div>
+      {low.length>0&&<div style={{background:C.redPale,border:`1px solid ${C.red}`,borderRadius:10,padding:'10px 16px',marginBottom:16}}><span style={{fontSize:13,color:C.red,fontWeight:700}}>⚠️ Stock bajo: {low.map(i=>i.name).join(', ')}</span></div>}
+      <div style={{display:'flex',gap:10,marginBottom:16,flexWrap:'wrap',alignItems:'center'}}>
+        <div style={{position:'relative',flex:1,minWidth:160}}>
+          <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',color:C.textLight}}>🔍</span>
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar producto…" style={{width:'100%',padding:'8px 12px 8px 32px',border:`1.5px solid ${C.border}`,borderRadius:8,fontSize:13,outline:'none',background:C.white}}/>
+        </div>
+        <div style={{display:'flex',gap:5,flexWrap:'wrap'}}>
+          {['Todos',...PANTRY_CATS].slice(0,7).map(c=><button key={c} onClick={()=>setFilter(c)} style={{padding:'6px 12px',borderRadius:20,border:`1.5px solid ${filter===c?C.greenDark:C.border}`,background:filter===c?C.greenDark:C.white,color:filter===c?C.cream:C.textMid,fontSize:12,cursor:'pointer'}}>{c}</button>)}
+        </div>
+        <Btn variant="green" onClick={()=>setShowNew(true)}>＋ Producto</Btn>
+      </div>
+      {filtered.length===0?<Empty icon="📦" title="Sin productos" sub="Agrega el inventario." action={<Btn onClick={()=>setShowNew(true)}>＋ Agregar</Btn>}/>:(
+        <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:12,overflow:'hidden'}}>
+          <div style={{overflowX:'auto'}}>
+            <table style={{width:'100%',borderCollapse:'collapse'}}>
+              <thead>
+                <tr style={{background:C.greenDark}}>
+                  {['Producto','Cantidad','Unidad','Stock mín.','Estado','Costo/u','Valor total',''].map((h,i)=>(
+                    <th key={i} style={{padding:'10px 12px',textAlign:i>=1?'center':'left',fontSize:11,fontWeight:700,color:C.cream,textTransform:'uppercase',letterSpacing:'0.05em',whiteSpace:'nowrap'}}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map(item=>{
+                  const isLow=item.qty<=item.minQty;
+                  const set=(k,v)=>upd(item.id,{...item,[k]:v});
+                  return (
+                    <tr key={item.id} style={{borderBottom:`1px solid ${C.border}`,background:isLow?C.redPale:'transparent'}}>
+                      <td style={{padding:'10px 12px'}}>
+                        <div style={{fontWeight:700,fontSize:13,color:C.textDark,marginBottom:2}}><EditableField value={item.name} onChange={v=>set('name',v)} placeholder="Producto"/></div>
+                        <ESelect value={item.category||'Otro'} onChange={v=>set('category',v)} options={PANTRY_CATS} style={{fontSize:11}}/>
+                      </td>
+                      <td style={{padding:'10px 8px',textAlign:'center'}}>
+                        <div style={{display:'flex',alignItems:'center',gap:4,justifyContent:'center'}}>
+                          <button onClick={()=>set('qty',Math.max(0,(item.qty||0)-1))} style={{background:C.creamMid,border:'none',borderRadius:4,width:22,height:22,cursor:'pointer',fontSize:14,color:C.textMid}}>-</button>
+                          <EditableField type="number" value={item.qty} onChange={v=>set('qty',v)} style={{fontSize:14,fontWeight:700,textAlign:'center',width:55,color:isLow?C.red:C.textDark}}/>
+                          <button onClick={()=>set('qty',(item.qty||0)+1)} style={{background:C.creamMid,border:'none',borderRadius:4,width:22,height:22,cursor:'pointer',fontSize:14,color:C.textMid}}>+</button>
+                        </div>
+                      </td>
+                      <td style={{padding:'10px 8px',textAlign:'center'}}><ESelect value={item.unit||'und'} onChange={v=>set('unit',v)} options={UNITS} style={{fontSize:13}}/></td>
+                      <td style={{padding:'10px 8px',textAlign:'center'}}><EditableField type="number" value={item.minQty||0} onChange={v=>set('minQty',v)} style={{fontSize:13,textAlign:'center',width:55}}/></td>
+                      <td style={{padding:'10px 8px',textAlign:'center'}}><span style={{fontSize:11,color:isLow?C.red:C.green,fontWeight:700}}>{isLow?'⚠ Bajo':'✓ OK'}</span></td>
+                      <td style={{padding:'10px 8px',textAlign:'right'}}>$<EditableField type="number" value={item.costPer||0} onChange={v=>set('costPer',v)} style={{fontSize:13,width:70}}/></td>
+                      <td style={{padding:'10px 8px',textAlign:'right',fontWeight:700,color:C.textDark,fontSize:13}}>${fmt(item.qty*(item.costPer||0))}</td>
+                      <td style={{padding:'10px 8px',textAlign:'center'}}><button onClick={()=>del(item.id)} style={{background:'none',border:'none',color:C.red,cursor:'pointer',fontSize:16}}>🗑</button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr style={{background:C.creamMid,borderTop:`2px solid ${C.border}`}}>
+                  <td colSpan={6} style={{padding:'10px 12px',fontSize:13,fontWeight:700,color:C.textMid}}>{filtered.length} productos</td>
+                  <td style={{padding:'10px 12px',textAlign:'right',fontSize:14,fontWeight:800,color:C.greenDark}}>${fmt(filtered.reduce((s,i)=>s+i.qty*(i.costPer||0),0))}</td>
+                  <td/>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
+      <Modal open={showNew} onClose={()=>setShowNew(false)} title="Nuevo producto" width={420}>
+        <div style={{display:'flex',flexDirection:'column',gap:12}}>
+          {[{label:'Nombre',key:'name',type:'text'},{label:'Cantidad actual',key:'qty',type:'number'},{label:'Stock mínimo',key:'minQty',type:'number'},{label:'Costo por unidad ($)',key:'costPer',type:'number'}].map(f=>(
+            <div key={f.key}>
+              <div style={{fontSize:12,fontWeight:700,color:C.textMid,marginBottom:4}}>{f.label}</div>
+              <input type={f.type} value={form[f.key]} onChange={e=>sf(f.key,f.type==='number'?parseFloat(e.target.value)||0:e.target.value)} style={{width:'100%',padding:'9px 12px',border:`1.5px solid ${C.border}`,borderRadius:8,fontSize:14,outline:'none'}}/>
+            </div>
+          ))}
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+            <div><div style={{fontSize:12,fontWeight:700,color:C.textMid,marginBottom:4}}>Unidad</div><ESelect value={form.unit} onChange={v=>sf('unit',v)} options={UNITS} style={{width:'100%'}}/></div>
+            <div><div style={{fontSize:12,fontWeight:700,color:C.textMid,marginBottom:4}}>Categoría</div><ESelect value={form.category} onChange={v=>sf('category',v)} options={PANTRY_CATS} style={{width:'100%'}}/></div>
+          </div>
+          <div style={{display:'flex',gap:8,marginTop:6}}>
+            <Btn variant="secondary" onClick={()=>setShowNew(false)} style={{flex:1}}>Cancelar</Btn>
+            <Btn variant="green" onClick={create} disabled={!form.name.trim()} style={{flex:1}}>Agregar</Btn>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+// ─── LISTA DE COMPRAS ─────────────────────────────────────────────────────────
+function ShoppingTab({recipes, menu, pantry}) {
+  const [checked,setChecked]=useState({});
+  const [extras,setExtras]=useState([]);
+  const [newExtra,setNewExtra]=useState('');
+
+  const items = useMemo(()=>{
+    const map={};
+    DAYS.forEach(d=>(menu[d]||[]).forEach(rid=>{
+      const recipe=recipes.find(r=>r.id===rid);
+      if(!recipe) return;
+      (recipe.ingredients||[]).forEach(ing=>{
+        const key=ing.name.toLowerCase().trim();
+        if(!map[key]) map[key]={name:ing.name,qty:0,unit:ing.unit,totalCost:0};
+        map[key].qty+=ing.qty||0;
+        map[key].totalCost+=(ing.qty||0)*(ing.costPer||0);
+      });
+    }));
+    return Object.entries(map).map(([key,val])=>{
+      const pi=pantry.find(p=>p.name.toLowerCase().includes(key)||key.includes(p.name.toLowerCase()));
+      const inStock=pi?pi.qty:0;
+      return {...val,key,inStock,needed:Math.max(0,val.qty-inStock),pantryItem:pi};
+    });
+  },[recipes,menu,pantry]);
+
+  const needed=items.filter(i=>i.needed>0);
+  const inStock=items.filter(i=>i.needed<=0);
+  const totalCost=items.reduce((s,i)=>s+i.totalCost,0);
+
+  const copyList=()=>{
+    const text=needed.filter(i=>!checked[i.key]).map(i=>`• ${i.name}: ${i.needed.toFixed(1)} ${i.unit}`).join('\n');
+    navigator.clipboard?.writeText(`Lista de compras Edénica\n${new Date().toLocaleDateString('es-CO')}\n\n${text}\n\nExtras:\n${extras.map(e=>`• ${e}`).join('\n')}`);
+    alert('Lista copiada al portapapeles ✓');
+  };
+
+  return (
+    <div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:12,marginBottom:24}}>
+        {[{label:'Total ingredientes',value:items.length,accent:C.greenDark},{label:'A comprar',value:needed.length,accent:C.orange},{label:'Ya en despensa',value:inStock.length,accent:C.green},{label:'Costo estimado',value:`$${fmt(totalCost)}`,accent:C.red}].map((s,i)=>(
+          <div key={i} style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:12,padding:'12px 16px',borderLeft:`4px solid ${s.accent}`}}>
+            <div style={{fontSize:10,color:C.textLight,fontWeight:700,textTransform:'uppercase',marginBottom:4}}>{s.label}</div>
+            <div style={{fontSize:20,fontWeight:800,fontFamily:"'Playfair Display',serif",color:C.textDark}}>{s.value}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
+        <h3 style={{fontFamily:"'Playfair Display',serif",color:C.greenDark,fontSize:18}}>Lista generada del menú semanal</h3>
+        <div style={{display:'flex',gap:8}}>
+          <Btn variant="secondary" size="sm" onClick={()=>setChecked({})}>Desmarcar todo</Btn>
+          <Btn variant="green" size="sm" onClick={copyList}>📋 Copiar lista</Btn>
+        </div>
+      </div>
+      {items.length===0?<Empty icon="🛒" title="Menú vacío" sub="Agrega recetas al menú para generar la lista de compras."/>:(
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
+          <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:12,overflow:'hidden'}}>
+            <div style={{background:C.orange,padding:'10px 16px'}}><div style={{fontWeight:700,color:C.white,fontSize:14}}>🛒 A comprar ({needed.length})</div></div>
+            <div style={{padding:12}}>
+              {needed.length===0?<div style={{textAlign:'center',padding:20,color:C.textLight,fontSize:13}}>¡Todo está en despensa! 🎉</div>
+                :needed.map(item=>(
+                  <div key={item.key} onClick={()=>setChecked(c=>({...c,[item.key]:!c[item.key]}))} style={{display:'flex',alignItems:'center',gap:10,padding:'9px 10px',borderRadius:8,marginBottom:4,cursor:'pointer',background:checked[item.key]?C.creamMid:'transparent'}}>
+                    <div style={{width:18,height:18,border:`2px solid ${checked[item.key]?C.green:C.border}`,borderRadius:4,background:checked[item.key]?C.green:'transparent',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                      {checked[item.key]&&<span style={{color:C.white,fontSize:12,fontWeight:800}}>✓</span>}
+                    </div>
+                    <div style={{flex:1,textDecoration:checked[item.key]?'line-through':'none',opacity:checked[item.key]?0.5:1}}>
+                      <div style={{fontSize:13,fontWeight:700,color:C.textDark}}>{item.name}</div>
+                      <div style={{fontSize:11,color:C.textLight}}>{item.needed.toFixed(1)} {item.unit} {item.inStock>0?`· despensa: ${item.inStock}`:''}</div>
+                    </div>
+                    <div style={{fontSize:12,fontWeight:700,color:C.orange}}>${fmt(item.totalCost)}</div>
+                  </div>
+                ))
+              }
+              {extras.length>0&&(
+                <>
+                  <div style={{fontSize:11,color:C.textLight,fontWeight:700,textTransform:'uppercase',margin:'10px 0 6px'}}>Extras</div>
+                  {extras.map((ex,i)=>(
+                    <div key={i} style={{display:'flex',alignItems:'center',gap:8,padding:'8px 10px',borderRadius:8,marginBottom:4,background:C.orangePale}}>
+                      <span style={{fontSize:13,flex:1,color:C.textDark}}>{ex}</span>
+                      <button onClick={()=>setExtras(e=>e.filter((_,j)=>j!==i))} style={{background:'none',border:'none',color:C.red,cursor:'pointer',fontSize:16}}>×</button>
+                    </div>
+                  ))}
+                </>
+              )}
+              <div style={{display:'flex',gap:6,marginTop:10}}>
+                <input value={newExtra} onChange={e=>setNewExtra(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&newExtra.trim()){setExtras(ex=>[...ex,newExtra.trim()]);setNewExtra('')}}} placeholder="Agregar extra…" style={{flex:1,padding:'7px 10px',border:`1.5px dashed ${C.border}`,borderRadius:8,fontSize:12,outline:'none',background:'transparent'}}/>
+                <Btn size="sm" onClick={()=>{if(newExtra.trim()){setExtras(ex=>[...ex,newExtra.trim()]);setNewExtra('')}}}>+</Btn>
+              </div>
+            </div>
+          </div>
+          <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:12,overflow:'hidden'}}>
+            <div style={{background:C.green,padding:'10px 16px'}}><div style={{fontWeight:700,color:C.white,fontSize:14}}>✅ En despensa ({inStock.length})</div></div>
+            <div style={{padding:12}}>
+              {inStock.length===0?<div style={{textAlign:'center',padding:20,color:C.textLight,fontSize:13}}>Ningún ingrediente en despensa aún.</div>
+                :inStock.map(item=>(
+                  <div key={item.key} style={{display:'flex',alignItems:'center',gap:10,padding:'9px 10px',borderRadius:8,marginBottom:4,background:C.greenPale}}>
+                    <span style={{color:C.green,fontSize:16}}>✓</span>
+                    <div style={{flex:1}}>
+                      <div style={{fontSize:13,fontWeight:700,color:C.greenDark}}>{item.name}</div>
+                      <div style={{fontSize:11,color:C.green}}>Stock: {item.inStock} · necesita: {item.qty.toFixed(1)} {item.unit}</div>
+                    </div>
+                  </div>
+                ))
+              }
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── TABS ─────────────────────────────────────────────────────────────────────
+const TABS=[{id:'dashboard',label:'Inicio',icon:'🏠'},{id:'recipes',label:'Recetas',icon:'🍽️'},{id:'menu',label:'Menú semanal',icon:'📅'},{id:'pantry',label:'Despensa',icon:'📦'},{id:'shopping',label:'Compras',icon:'🛒'}];
+
+// ─── APP ──────────────────────────────────────────────────────────────────────
+function App() {
+  const [tab,setTab]=useState('dashboard');
+  const [recipes,setRecipes]=useLocalState('edenica_recipes',SEED_RECIPES);
+  const [pantry,setPantry]=useLocalState('edenica_pantry',SEED_PANTRY);
+  const [menu,setMenu]=useLocalState('edenica_menu',SEED_MENU);
+
+  const lowCount=pantry.filter(i=>i.qty<=i.minQty).length;
+
+  const addToMenu=recipe=>{ setMenu(m=>({...m,Lunes:[...(m.Lunes||[]),recipe.id]})); setTab('menu'); };
+
+  const reset=()=>{ if(confirm('¿Restaurar datos de ejemplo?')){setRecipes(SEED_RECIPES);setPantry(SEED_PANTRY);setMenu(SEED_MENU);} };
+
+  return (
+    <div style={{minHeight:'100vh',background:C.cream,display:'flex',flexDirection:'column'}}>
+      <header style={{background:C.greenDark,position:'sticky',top:0,zIndex:200,boxShadow:'0 2px 12px rgba(0,0,0,0.15)'}}>
+        <div style={{maxWidth:1300,margin:'0 auto',padding:'0 20px',display:'flex',alignItems:'center',height:62}}>
+          <div style={{display:'flex',alignItems:'baseline',gap:8,marginRight:32}}>
+            <span style={{fontFamily:"'Playfair Display',serif",fontSize:22,fontWeight:800,color:C.cream,letterSpacing:'-0.02em'}}>EDÉNICA</span>
+            <span style={{fontSize:10,color:C.greenLight,fontWeight:600,textTransform:'uppercase',letterSpacing:'0.12em'}}>Gestión</span>
+          </div>
+          <nav style={{display:'flex',gap:4,flex:1,flexWrap:'wrap'}}>
+            {TABS.map(t=>(
+              <button key={t.id} onClick={()=>setTab(t.id)} style={{display:'flex',alignItems:'center',gap:6,padding:'7px 14px',borderRadius:8,border:'none',cursor:'pointer',background:tab===t.id?C.orange:'transparent',color:tab===t.id?C.white:C.greenLight,fontSize:13,fontWeight:tab===t.id?700:500,transition:'all .15s',position:'relative'}}>
+                <span>{t.icon}</span><span>{t.label}</span>
+                {t.id==='pantry'&&lowCount>0&&<span style={{background:C.red,color:C.white,fontSize:10,fontWeight:800,borderRadius:10,padding:'1px 5px',minWidth:16,textAlign:'center'}}>{lowCount}</span>}
+              </button>
+            ))}
+          </nav>
+          <button onClick={reset} title="Restaurar datos de ejemplo" style={{background:'none',border:`1px solid ${C.greenLight}40`,color:C.greenLight,borderRadius:7,padding:'5px 10px',fontSize:11,cursor:'pointer'}}>↺ Reset</button>
+        </div>
+      </header>
+      <div style={{height:3,background:`linear-gradient(90deg,${C.orange},${C.yellow},${C.greenLight},${C.green})`}}/>
+      <main style={{flex:1,maxWidth:1300,margin:'0 auto',width:'100%',padding:'28px 20px 48px'}}>
+        {tab==='dashboard'&&<DashboardTab recipes={recipes} menu={menu} pantry={pantry}/>}
+        {tab==='recipes'&&<RecipesTab recipes={recipes} setRecipes={setRecipes} onAddToMenu={addToMenu}/>}
+        {tab==='menu'&&<MenuTab recipes={recipes} menu={menu} setMenu={setMenu}/>}
+        {tab==='pantry'&&<PantryTab pantry={pantry} setPantry={setPantry}/>}
+        {tab==='shopping'&&<ShoppingTab recipes={recipes} menu={menu} pantry={pantry}/>}
+      </main>
+      <footer style={{background:C.greenDark,padding:'14px 20px',textAlign:'center'}}>
+        <p style={{fontSize:12,color:C.greenLight,fontStyle:'italic'}}>Comida real, vida real — Edénica 🌿 · Gastronomía Vegetal Consciente · Calle 33 B # 38-51 Barzal, Villavicencio</p>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
